@@ -1,0 +1,69 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "App user (Farmer, Owner, or Admin)",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string", "enum": ["farmer", "owner", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "role"]
+    },
+    "Machinery": {
+      "title": "Machinery",
+      "description": "Available machinery for rent",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "type": { "type": "string", "enum": ["tractor", "drone", "harvester", "other"] },
+        "price": { "type": "number" },
+        "location": { "type": "string" },
+        "availableDates": { "type": "array", "items": { "type": "string" } },
+        "rating": { "type": "number" },
+        "ratingCount": { "type": "number" },
+        "description": { "type": "string" }
+      },
+      "required": ["ownerId", "type", "price", "location"]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Machinery rental booking",
+      "type": "object",
+      "properties": {
+        "machineryId": { "type": "string" },
+        "farmerId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "date": { "type": "string" },
+        "status": { "type": "string", "enum": ["requested", "awaiting_payment", "payment_submitted", "confirmed", "in_progress", "completed"] },
+        "receiptUrl": { "type": "string" },
+        "farmerConfirmed": { "type": "boolean" },
+        "ownerConfirmed": { "type": "boolean" },
+        "rating": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["machineryId", "farmerId", "ownerId", "date", "status"]
+    },
+    "JobApplication": {
+      "title": "Job Application",
+      "description": "Application for machinery operator jobs",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "location": { "type": "string" },
+        "experience": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "location"]
+    }
+  },
+  "firestore": {
+    "users": { "schema": "User", "description": "Users of the platform" },
+    "machinery": { "schema": "Machinery", "description": "Machinery listings" },
+    "bookings": { "schema": "Booking", "description": "Rental bookings" },
+    "job_applications": { "schema": "JobApplication", "description": "Operator job applications" }
+  }
+}

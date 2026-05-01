@@ -1,0 +1,85 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helpers ---
+    function isSignedIn() { return request.auth != null; }
+    function isAdmin() { 
+      return isSignedIn() && (
+        request.auth.token.email == "tsdkanemaryam2@gmail.com" || 
+        request.auth.token.email == "tsadkanemaryam1@gmail.com"
+      ); 
+    }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+
+    // --- Schema Validations ---
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'phone', 'role', 'createdAt']) &&
+             data.keys().size() == 4 &&
+             data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+             data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 15 &&
+             data.role in ['farmer', 'owner', 'admin'] &&
+             data.createdAt is string;
+    }
+
+    function isValidMachinery(data) {
+      return data.keys().hasAll(['ownerId', 'type', 'price', 'location', 'availableDates', 'rating', 'ratingCount']) &&
+             data.ownerId is string &&
+             data.type in ['tractor', 'drone', 'harvester', 'other'] &&
+             data.price is number && data.price >= 0 &&
+             data.location is string && data.location.size() > 0 &&
+             data.availableDates is list &&
+             data.rating is number &&
+             data.ratingCount is number;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['machineryId', 'farmerId', 'ownerId', 'date', 'status', 'farmerConfirmed', 'ownerConfirmed', 'createdAt']) &&
+             data.machineryId is string &&
+             data.farmerId is string &&
+             data.ownerId is string &&
+             data.date is string &&
+             data.status in ['requested', 'awaiting_payment', 'payment_submitted', 'confirmed', 'in_progress', 'completed'] &&
+             data.farmerConfirmed is bool &&
+             data.ownerConfirmed is bool &&
+             data.createdAt is string;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if (isOwner(userId) || isAdmin()) && isValidUser(incoming());
+    }
+
+    match /machinery/{machineId} {
+      allow get, list: if true; // Public marketplace
+      allow create: if isSignedIn() && isOwner(incoming().ownerId) && isValidMachinery(incoming());
+      allow update: if (isSignedIn() && isOwner(existing().ownerId) && isValidMachinery(incoming())) || isAdmin();
+      allow delete: if (isSignedIn() && isOwner(existing().ownerId)) || isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && (isOwner(existing().farmerId) || isOwner(existing().ownerId) || isAdmin());
+      allow list: if isSignedIn(); // Queries will be restricted by app logic and resource.data checks
+      allow create: if isSignedIn() && isOwner(incoming().farmerId) && isValidBooking(incoming());
+      allow update: if isSignedIn() && (
+        (isOwner(existing().farmerId) || isOwner(existing().ownerId) || isAdmin()) && isValidBooking(incoming())
+      );
+    }
+
+    match /job_applications/{appId} {
+      allow create: if true; // Anyone can apply
+      allow list, get, delete: if isAdmin();
+    }
+  }
+}
